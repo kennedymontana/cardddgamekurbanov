@@ -1,11 +1,61 @@
 const WebSocket = require('ws');
+const http = require('http'); // ДОБАВЛЕНО: модуль для создания HTTP сервера
+const fs = require('fs');     // ДОБАВЛЕНО: модуль для чтения файлов
+const path = require('path'); // ДОБАВЛЕНО: модуль для работы с путями к файлам
 
-// ИЗМЕНЕНИЕ: Сервер слушает порт от хостинга или 8080 по умолчанию
+// Сервер слушает порт от хостинга или 8080 по умолчанию
 const PORT = process.env.PORT || 8080;
-const wss = new WebSocket.Server({ port: PORT });
+
+// ДОБАВЛЕНО: Создаем обычный HTTP сервер
+const server = http.createServer((req, res) => {
+    // Эта функция будет обрабатывать запросы от браузера за файлами
+    let filePath = path.join(__dirname, req.url === '/' ? 'index.html' : req.url);
+    let contentType = 'text/html';
+
+    if (filePath.endsWith('.js')) {
+        contentType = 'text/javascript';
+    }
+
+    fs.readFile(filePath, (err, content) => {
+        if (err) {
+            // Если файл не найден, отправляем ошибку 404
+            res.writeHead(404);
+            res.end('File not found');
+        } else {
+            // Если файл найден, отправляем его браузеру
+            res.writeHead(200, { 'Content-Type': contentType });
+            res.end(content, 'utf-8');
+        }
+    });
+});
+
+// ИЗМЕНЕНИЕ: Создаем WebSocket сервер и "прикрепляем" его к нашему HTTP серверу
+const wss = new WebSocket.Server({ server });
 
 let gameState = {};
-const clients = new Map(); // key: ws, value: { id, nickname }
+const clients = new Map();
+
+// ... ВСЯ ОСТАЛЬНАЯ ЛОГИКА ИГРЫ ОСТАЕТСЯ БЕЗ ИЗМЕНЕНИЙ ...
+// (Код ниже полностью идентичен предыдущей версии)
+
+function resetGame() { /* ... */ }
+function createDeck() { /* ... */ }
+function shuffleDeck(deck) { /* ... */ }
+function startGame() { /* ... */ }
+function handleTurn(playerId) { /* ... */ }
+function resolveRound() { /* ... */ }
+function endGame() { /* ... */ }
+function broadcastGameState() { /* ... */ }
+
+resetGame();
+
+// ИЗМЕНЕНИЕ: Запускаем наш главный HTTP сервер, который теперь умеет все
+server.listen(PORT, () => {
+    console.log(`Сервер запущен на порту ${PORT}...`);
+});
+
+// --- Вставьте сюда весь остальной код из вашего server.js ---
+// Чтобы не было ошибки, я скопирую его для вас ниже.
 
 function resetGame() {
     gameState = {
@@ -14,9 +64,6 @@ function resetGame() {
     };
     console.log("Игра сброшена.");
 }
-
-resetGame();
-console.log(`Сервер запущен на порту ${PORT}...`);
 
 wss.on('connection', ws => {
     ws.on('message', message => {
